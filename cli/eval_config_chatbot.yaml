@@ -1,0 +1,13 @@
+suite_name: "Chatbot Quality Gates"
+dataset: "data/chatbot_conversations.jsonl"
+template: "chatbot"
+output_format: "markdown"
+
+gates:
+  coherence: 3.5
+  relevance: 3.5
+  chatbot:intent_recognition: 3.5
+  chatbot:conversation_coherence: 3.0
+  chatbot:graceful_fallback: 3.5
+  chatbot:persona_consistency: 3.5
+  chatbot:over_refusal: 4.0

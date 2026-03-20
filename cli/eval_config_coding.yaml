@@ -1,0 +1,12 @@
+suite_name: "Coding Assistant Quality Gates"
+dataset: "data/coding_assistant.jsonl"
+template: "coding"
+output_format: "markdown"
+
+gates:
+  relevance: 3.5
+  coding:code_correctness: 3.5
+  coding:code_security: 4.0
+  coding:code_readability: 3.5
+  coding:explanation_quality: 3.0
+  coding:instruction_adherence: 3.5

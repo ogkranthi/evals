@@ -1,0 +1,40 @@
+# =============================================================================
+# Evaluation Quality Gates Configuration
+# =============================================================================
+# Define minimum score thresholds per evaluator. The CI pipeline will FAIL
+# if any metric drops below its threshold.
+#
+# Usage:
+#   python cli/eval_runner.py --config cli/eval_config.yaml --dataset data/enterprise_search_qa.jsonl
+# =============================================================================
+
+# Name shown in CI output and PR comments
+suite_name: "Enterprise Search Quality Gates"
+
+# Dataset to evaluate (relative to project root)
+dataset: "data/enterprise_search_qa.jsonl"
+
+# Industry/pattern template — pre-selects evaluators
+template: "enterprise_search"
+
+# Evaluators to run + minimum score thresholds
+# If a metric's aggregate score falls below the threshold, the pipeline fails.
+# Use null to run without a gate (informational only).
+gates:
+  # Generic evaluators
+  groundedness: 3.5
+  relevance: 3.5
+  f1_score: 0.3
+
+  # Pattern-specific evaluators
+  enterprise_search:hallucination_risk: 3.5
+  enterprise_search:citation_accuracy: 3.0
+  enterprise_search:answer_extraction: 3.0
+  enterprise_search:context_utilization: 3.0
+  enterprise_search:query_understanding: 3.5
+
+# Optional: compare against a baseline file from a previous run
+# baseline: "cli/baseline_scores.json"
+
+# Output format: "table", "json", "markdown"
+output_format: "markdown"

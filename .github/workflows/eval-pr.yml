@@ -1,0 +1,91 @@
+name: Evaluation Quality Gates
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'prompts/**'
+      - 'src/**'
+      - 'data/**'
+  workflow_dispatch:
+    inputs:
+      config:
+        description: 'Eval config file path'
+        default: 'cli/eval_config.yaml'
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+  AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+  AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+
+jobs:
+  evaluate:
+    name: Run Evaluations
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        config:
+          - cli/eval_config.yaml
+          - cli/eval_config_chatbot.yaml
+          - cli/eval_config_coding.yaml
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r backend/requirements.txt
+          pip install pyyaml
+
+      - name: Run evaluation suite
+        id: eval
+        continue-on-error: true
+        run: |
+          python cli/eval_runner.py \
+            --config ${{ matrix.config }} \
+            --output markdown \
+            --output-file eval-report.md \
+            --save-baseline
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-${{ strategy.job-index }}
+          path: eval-report.md
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: eval-${{ strategy.job-index }}
+          path: eval-report.md
+
+      - name: Fail if gates breached
+        if: steps.eval.outcome == 'failure'
+        run: |
+          echo "Quality gates failed. See eval report above."
+          exit 1
+
+  summary:
+    name: Eval Summary
+    needs: evaluate
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          if [ "${{ needs.evaluate.result }}" = "failure" ]; then
+            echo "One or more evaluation suites failed quality gates."
+            exit 1
+          fi
+          echo "All evaluation suites passed."
