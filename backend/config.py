@@ -1,65 +1,124 @@
-"""Backend configuration — loads .env and provides model/project configs."""
+"""Backend configuration — loads .env and provides multi-provider configs."""
 
 import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Load .env from project root (one level up from backend/)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
-UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
 
-DATABASE_URL = f"sqlite+aiosqlite:///{Path(__file__).resolve().parent / 'evals.db'}"
+# ── Individual provider getters ───────────────────────────────────────────────
+
+def get_anthropic_api_key() -> str | None:
+    return os.environ.get("ANTHROPIC_API_KEY") or None
+
+
+def get_openai_config() -> dict | None:
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        return None
+    return {
+        "api_key": key,
+        "default_model": os.environ.get("OPENAI_MODEL", "gpt-4o"),
+    }
 
 
 def get_azure_openai_config() -> dict | None:
     endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
     api_key = os.environ.get("AZURE_OPENAI_API_KEY")
-    deployment = os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini")
-    api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-12-01-preview")
     if not endpoint or not api_key:
         return None
     return {
         "azure_endpoint": endpoint,
         "api_key": api_key,
-        "azure_deployment": deployment,
-        "api_version": api_version,
+        "deployment": os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4o"),
+        "api_version": os.environ.get("AZURE_OPENAI_API_VERSION", "2024-12-01-preview"),
     }
 
 
-def get_openai_config() -> dict | None:
-    api_key = os.environ.get("OPENAI_API_KEY")
-    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    if not api_key:
-        return None
-    return {"api_key": api_key, "model": model}
-
-
-def get_model_config() -> dict | None:
-    return get_azure_openai_config() or get_openai_config()
-
-
-def get_azure_ai_project() -> dict | None:
-    sub_id = os.environ.get("AZURE_SUBSCRIPTION_ID")
-    rg = os.environ.get("AZURE_RESOURCE_GROUP_NAME")
-    project = os.environ.get("AZURE_PROJECT_NAME")
-    if not all([sub_id, rg, project]):
+def get_azure_foundry_config() -> dict | None:
+    """Azure AI Foundry serverless / model-as-a-service endpoint (OpenAI-compatible)."""
+    endpoint = os.environ.get("AZURE_FOUNDRY_ENDPOINT")
+    api_key = os.environ.get("AZURE_FOUNDRY_API_KEY")
+    if not endpoint or not api_key:
         return None
     return {
-        "subscription_id": sub_id,
-        "resource_group_name": rg,
-        "project_name": project,
+        "base_url": endpoint.rstrip("/") + "/v1",
+        "api_key": api_key,
+        "model": os.environ.get("AZURE_FOUNDRY_MODEL", ""),
     }
 
 
-def get_config_status() -> dict:
-    """Return which tiers are configured."""
-    return {
-        "tier1_local": True,
-        "tier2_ai_assisted": get_model_config() is not None,
-        "tier2_provider": "azure_openai" if get_azure_openai_config() else ("openai" if get_openai_config() else None),
-        "tier3_safety": get_azure_ai_project() is not None,
-        "tier4_cloud": bool(os.environ.get("AZURE_AI_PROJECT_ENDPOINT")),
-    }
+# ── Aggregated provider registry ──────────────────────────────────────────────
+
+def get_all_providers() -> dict:
+    """
+    Returns a dict keyed by provider_id, each containing:
+      label, config (for internal use), models list, default_model
+    Only includes providers that are actually configured.
+    """
+    providers: dict = {}
+
+    if get_anthropic_api_key():
+        providers["anthropic"] = {
+            "label": "Anthropic",
+            "config": {"api_key": get_anthropic_api_key()},
+            "models": [
+                {"id": "claude-opus-4-6",         "label": "Claude Opus 4.6"},
+                {"id": "claude-sonnet-4-6",        "label": "Claude Sonnet 4.6"},
+                {"id": "claude-haiku-4-5-20251001","label": "Claude Haiku 4.5"},
+            ],
+            "default_model": "claude-sonnet-4-6",
+        }
+
+    oai = get_openai_config()
+    if oai:
+        providers["openai"] = {
+            "label": "OpenAI",
+            "config": {"api_key": oai["api_key"]},
+            "models": [
+                {"id": "gpt-4o",       "label": "GPT-4o"},
+                {"id": "gpt-4o-mini",  "label": "GPT-4o mini"},
+                {"id": "o3-mini",      "label": "o3-mini"},
+            ],
+            "default_model": oai["default_model"],
+        }
+
+    az = get_azure_openai_config()
+    if az:
+        deployment = az["deployment"]
+        providers["azure_openai"] = {
+            "label": "Azure OpenAI",
+            "config": {
+                "azure_endpoint": az["azure_endpoint"],
+                "api_key": az["api_key"],
+                "api_version": az["api_version"],
+            },
+            "models": [
+                {"id": deployment, "label": f"Azure: {deployment}"},
+            ],
+            "default_model": deployment,
+        }
+
+    af = get_azure_foundry_config()
+    if af:
+        model_id = af["model"] or "foundry-model"
+        providers["azure_foundry"] = {
+            "label": "Azure AI Foundry",
+            "config": {
+                "base_url": af["base_url"],
+                "api_key": af["api_key"],
+            },
+            "models": [
+                {"id": model_id, "label": f"Foundry: {model_id}"},
+            ],
+            "default_model": model_id,
+        }
+
+    return providers
+
+
+def get_first_provider_id() -> str | None:
+    providers = get_all_providers()
+    return next(iter(providers), None)

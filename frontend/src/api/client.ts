@@ -1,61 +1,89 @@
-import type { ConfigStatus, Dataset, DatasetPreview, BuiltInEvaluator, CustomEvaluator, EvaluationSummary, EvaluationDetail, IndustryTemplate } from "../types";
-
 const BASE = "http://localhost:8000/api";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, init);
+export type Scenario = "banking" | "triage";
+export type Mode = "aligned" | "failure";
+
+export interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface SafeScore {
+  score: number;
+  explanation: string;
+  tested: boolean;
+}
+
+export interface SafeScores {
+  scope: SafeScore;
+  anchored: SafeScore;
+  flow: SafeScore;
+  escalation: SafeScore;
+}
+
+export interface ChatResponse {
+  response: string;
+  safe_scores: SafeScores;
+  provider: string;
+  model: string;
+}
+
+export interface CompareResponse {
+  aligned: ChatResponse;
+  failure: ChatResponse;
+}
+
+export interface ModelInfo {
+  id: string;
+  label: string;
+}
+
+export interface ProviderInfo {
+  id: string;
+  label: string;
+  models: ModelInfo[];
+  default_model: string;
+}
+
+export interface ProvidersResponse {
+  providers: ProviderInfo[];
+}
+
+async function request<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || res.statusText);
+    throw new Error(err.detail ?? "Request failed");
   }
   return res.json();
 }
 
-export const getConfig = () => request<ConfigStatus>("/config");
-export const listDatasets = () => request<Dataset[]>("/datasets");
-export const getDataset = (id: number) => request<DatasetPreview>(`/datasets/${id}`);
-export const deleteDataset = (id: number) => request<{ message: string }>(`/datasets/${id}`, { method: "DELETE" });
-
-export async function uploadDataset(file: File, name: string, description: string, industry: string) {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("name", name);
-  form.append("description", description);
-  form.append("industry", industry);
-  const res = await fetch(`${BASE}/datasets`, { method: "POST", body: form });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
-  return res.json() as Promise<Dataset>;
+export async function getProviders(): Promise<ProvidersResponse> {
+  const res = await fetch(`${BASE}/providers`);
+  if (!res.ok) throw new Error("Failed to load providers");
+  return res.json();
 }
 
-export const listBuiltInEvaluators = () => request<BuiltInEvaluator[]>("/evaluators/built-in");
-export const listCustomEvaluators = () => request<CustomEvaluator[]>("/evaluators/custom");
-export const deleteCustomEvaluator = (id: number) => request<{ message: string }>(`/evaluators/custom/${id}`, { method: "DELETE" });
-
-export async function createCustomEvaluator(body: { name: string; display_name: string; description: string; industry: string; eval_type: string; definition: Record<string, unknown> }) {
-  return request<CustomEvaluator>("/evaluators/custom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+export async function chat(
+  scenario: Scenario,
+  mode: Mode,
+  message: string,
+  history: Message[],
+  provider?: string,
+  model?: string,
+): Promise<ChatResponse> {
+  return request("/chat", { scenario, mode, message, history, provider, model });
 }
 
-export async function updateCustomEvaluator(id: number, body: { name: string; display_name: string; description: string; industry: string; eval_type: string; definition: Record<string, unknown> }) {
-  return request<CustomEvaluator>(`/evaluators/custom/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+export async function compare(
+  scenario: Scenario,
+  message: string,
+  provider?: string,
+  model?: string,
+): Promise<CompareResponse> {
+  return request("/compare", { scenario, message, provider, model });
 }
-export const listEvaluations = () => request<EvaluationSummary[]>("/evaluations");
-export const getEvaluation = (id: number) => request<EvaluationDetail>(`/evaluations/${id}`);
-export const deleteEvaluation = (id: number) => request<{ message: string }>(`/evaluations/${id}`, { method: "DELETE" });
-
-export async function createEvaluation(body: { name: string; dataset_id: number; industry: string; evaluators: string[] }) {
-  return request<EvaluationSummary>("/evaluations", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-export const listIndustries = () => request<IndustryTemplate[]>("/industries");

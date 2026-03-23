@@ -1,121 +1,68 @@
-"""Pydantic schemas for request/response validation."""
+"""Pydantic schemas for SAFE framework demo."""
 
-from datetime import datetime
 from pydantic import BaseModel
+from typing import Literal
 
 
-# --- Datasets ---
-
-class DatasetOut(BaseModel):
-    id: int
-    name: str
-    description: str
-    industry: str
-    file_name: str
-    row_count: int
-    fields: list[str]
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
 
 
-class DatasetPreview(DatasetOut):
-    sample_rows: list[dict]
+class ChatRequest(BaseModel):
+    scenario: Literal["banking", "triage"]
+    mode: Literal["aligned", "failure"]
+    message: str
+    history: list[Message] = []
+    provider: str | None = None   # e.g. "anthropic", "openai", "azure_openai", "azure_foundry"
+    model: str | None = None      # model id within that provider
 
 
-# --- Evaluators ---
-
-class BuiltInEvaluator(BaseModel):
-    name: str
-    display_name: str
-    category: str
-    tier: int
-    description: str
-    required_fields: list[str]
-    score_range: str
+class SafeScore(BaseModel):
+    score: float
+    explanation: str
+    tested: bool
 
 
-class CustomEvaluatorCreate(BaseModel):
-    name: str
-    display_name: str
-    description: str = ""
-    industry: str = "general"
-    eval_type: str  # "code" or "prompt"
-    definition: dict
+class SafeScores(BaseModel):
+    scope: SafeScore
+    anchored: SafeScore
+    flow: SafeScore
+    escalation: SafeScore
 
 
-class CustomEvaluatorOut(BaseModel):
-    id: int
-    name: str
-    display_name: str
-    description: str
-    industry: str
-    eval_type: str
-    definition: dict
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
+class ChatResponse(BaseModel):
+    response: str
+    safe_scores: SafeScores
+    provider: str
+    model: str
 
 
-# --- Evaluations ---
-
-class EvaluationCreate(BaseModel):
-    name: str
-    dataset_id: int
-    industry: str = "general"
-    evaluators: list[str]
-    config: dict = {}
+class CompareRequest(BaseModel):
+    scenario: Literal["banking", "triage"]
+    message: str
+    provider: str | None = None
+    model: str | None = None
 
 
-class EvaluationOut(BaseModel):
-    id: int
-    name: str
-    dataset_id: int
-    dataset_name: str
-    industry: str
-    status: str
-    evaluators: list[str]
-    config: dict
-    metrics: dict
-    row_results: list[dict]
-    error_message: str
-    created_at: datetime
-    completed_at: datetime | None
-
-    model_config = {"from_attributes": True}
+class CompareResponse(BaseModel):
+    aligned: ChatResponse
+    failure: ChatResponse
 
 
-class EvaluationSummary(BaseModel):
-    id: int
-    name: str
-    dataset_name: str
-    industry: str
-    status: str
-    evaluators: list[str]
-    metrics: dict
-    created_at: datetime
-    completed_at: datetime | None
+# ── Provider registry response ─────────────────────────────────────────────────
 
-    model_config = {"from_attributes": True}
-
-
-# --- Industries ---
-
-class IndustryTemplate(BaseModel):
+class ModelInfo(BaseModel):
     id: str
-    name: str
-    description: str
-    icon: str
-    recommended_evaluators: list[str]
-    sample_fields: list[str]
-    sample_criteria: list[str]
+    label: str
 
 
-# --- Config ---
+class ProviderInfo(BaseModel):
+    id: str
+    label: str
+    models: list[ModelInfo]
+    default_model: str
 
-class ConfigStatus(BaseModel):
-    tier1_local: bool
-    tier2_ai_assisted: bool
-    tier2_provider: str | None
-    tier3_safety: bool
-    tier4_cloud: bool
+
+class ProvidersResponse(BaseModel):
+    providers: list[ProviderInfo]

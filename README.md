@@ -1,62 +1,117 @@
-# Microsoft Foundry Evaluations — Demo Project
+# SAFE Framework — Responsible Agentic Systems Demo
 
-Hands-on demos for the Microsoft Foundry evaluation stack, structured in four tiers so you can start with zero configuration and progressively unlock more capabilities.
+An interactive showcase of the **SAFE** framework for designing and evaluating responsible agentic systems, based on the article *"SAFE: Designing Responsible Agentic Systems"*.
 
-## Evaluator Tiers
+SAFE stands for **Scope · Anchored Decisions · Flow Integrity · Escalation** — four principles that keep agent autonomy bounded, evidence-grounded, and stoppable.
 
-| Tier | What | Infra Needed | Demos |
-|------|------|-------------|-------|
-| **1 — Local NLP** | String/token overlap metrics (F1, BLEU, ROUGE, METEOR) | None | `demo1`, notebooks 01-02 |
-| **2 — AI-Assisted** | LLM-as-judge quality metrics (Coherence, Fluency, Groundedness, …) | Azure OpenAI **or** OpenAI API key | `demo2`, notebook 03 |
-| **3 — Safety** | Content safety evaluators (Violence, Sexual, SelfHarm, …) | Microsoft Foundry project | `demo5`, notebook 06 |
-| **4 — Cloud Batch** | Remote evaluation runs at scale | Foundry project + `azure-ai-projects` | `demo6`, notebook 06 |
-| **5 — Red Teaming** | Automated adversarial testing of AI apps | Foundry project + `[redteam]` extra | `demo7`, notebook 07 |
+## Features
 
-Custom evaluators (code-based and prompt-based) are covered in `demo3` / notebook 04.
-The end-to-end pipeline with `evaluate()` is covered in `demo4` / notebook 05.
+- **Overview page** — explains all four SAFE principles with examples and observable signals
+- **Live Demo** — chat with an agent (banking or clinical triage), pick any configured model, and see real-time SAFE scores per response
+- **Compare** — send the same message to an aligned agent and a failure-mode agent side by side
+- **Multi-provider model selector** — switch between Anthropic, OpenAI, Azure OpenAI, and Azure AI Foundry from the UI
 
-## Quick Start
+## Stack
+
+| Layer | Tech |
+|-------|------|
+| Backend | FastAPI + Anthropic SDK + OpenAI SDK |
+| Frontend | React 18 + TypeScript + Tailwind CSS |
+| Agent | Any configured model (see providers below) |
+| Evaluator (judge) | Auto-selected: Haiku → gpt-4o-mini → first available |
+
+## Providers
+
+Configure one or more providers by adding keys to `.env`. All configured providers appear in the model selector; only the keys you set are required.
+
+| Provider | Required env vars | Models shown |
+|---|---|---|
+| **Anthropic** | `ANTHROPIC_API_KEY` | Opus 4.6, Sonnet 4.6, Haiku 4.5 |
+| **OpenAI** | `OPENAI_API_KEY` | GPT-4o, GPT-4o mini, o3-mini |
+| **Azure OpenAI** | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Your deployment |
+| **Azure AI Foundry** | `AZURE_FOUNDRY_ENDPOINT`, `AZURE_FOUNDRY_API_KEY`, `AZURE_FOUNDRY_MODEL` | Your deployed model |
+
+## Setup
+
+### 1. Environment
+
+Copy `.env` and fill in at least one provider:
+
+```env
+# Anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+
+# OpenAI (optional)
+# OPENAI_API_KEY=sk-...
+# OPENAI_MODEL=gpt-4o
+
+# Azure OpenAI (optional)
+# AZURE_OPENAI_ENDPOINT=https://<resource>.openai.azure.com/
+# AZURE_OPENAI_API_KEY=...
+# AZURE_OPENAI_DEPLOYMENT=gpt-4o
+# AZURE_OPENAI_API_VERSION=2024-12-01-preview
+
+# Azure AI Foundry serverless (optional)
+# AZURE_FOUNDRY_ENDPOINT=https://<endpoint>.inference.ai.azure.com
+# AZURE_FOUNDRY_API_KEY=...
+# AZURE_FOUNDRY_MODEL=Meta-Llama-3.1-70B-Instruct
+```
+
+### 2. Backend
 
 ```bash
-# 1. Clone and install
 pip install -r requirements.txt
-
-# 2. Run the first demo (zero config needed)
-python scripts/demo1_local_nlp_evaluators.py
-
-# 3. For AI-assisted evaluators, copy and configure .env
-cp .env.example .env
-# Edit .env with your Azure OpenAI or OpenAI credentials
-python scripts/demo2_ai_assisted_evaluators.py
+uvicorn backend.main:app --reload
 ```
 
-## Project Layout
+### 3. Frontend
 
-```
-├── data/                    Sample datasets (JSONL)
-├── src/
-│   ├── config.py            Central configuration loader
-│   ├── custom_evaluators/   Code-based and prompt-based custom evaluators
-│   └── utils/               Data loading and result display helpers
-├── scripts/                 Runnable Python demo scripts (demo1-demo7)
-└── notebooks/               Interactive Jupyter notebooks (01-07)
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-## Prerequisites by Demo
+Open [http://localhost:5173](http://localhost:5173).
 
-| Demo | Python | `azure-ai-evaluation` | API Key | Foundry Project |
-|------|--------|-----------------------|---------|-----------------|
-| demo1 | 3.9+ | Yes | — | — |
-| demo2 | 3.9+ | Yes | Yes | — |
-| demo3 | 3.9+ | Yes | For prompt-based only | — |
-| demo4 | 3.9+ | Yes | Yes | — |
-| demo5 | 3.9+ | Yes | — | Yes |
-| demo6 | 3.9+ | Yes + `azure-ai-projects` | — | Yes |
-| demo7 | 3.10+ | Yes + `[redteam]` extra | — | Yes |
+## API
 
-## Setup Guides
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/providers` | Returns configured providers and their available models |
+| `POST` | `/api/chat` | Run agent + SAFE evaluation for one turn |
+| `POST` | `/api/compare` | Run aligned and failure agents in parallel |
 
-- **Tier 2 (API key):** Create an Azure OpenAI resource, deploy `gpt-4o-mini`, copy the endpoint + key into `.env`. Alternatively, use a standard OpenAI API key.
-- **Tier 3 (Safety):** Create an Microsoft Foundry project, fill in subscription/resource-group/project-name in `.env`, and run `az login`.
-- **Tier 4 (Cloud):** Same as Tier 3, plus set `AZURE_AI_PROJECT_ENDPOINT` in `.env`.
-- **Tier 5 (Red Teaming):** Same as Tier 3, plus `pip install "azure-ai-evaluation[redteam]"`. Requires Python 3.10+.
+`/api/chat` and `/api/compare` accept optional `provider` and `model` fields. If omitted, the first configured provider and its default model are used.
+
+## Project structure
+
+```
+├── backend/
+│   ├── main.py                  # FastAPI app
+│   ├── config.py                # Multi-provider env config
+│   ├── schemas.py               # Pydantic models
+│   ├── routes/
+│   │   ├── agent.py             # POST /api/chat
+│   │   ├── compare.py           # POST /api/compare
+│   │   └── providers.py         # GET /api/providers
+│   └── services/
+│       ├── provider.py          # Provider abstraction (Anthropic / OpenAI / Azure)
+│       ├── agent_service.py     # Scenario prompts + agent runner
+│       └── safe_evaluator.py    # SAFE evaluation (LLM-as-judge)
+└── frontend/src/
+    ├── App.tsx
+    ├── api/client.ts
+    ├── components/
+    │   ├── Layout.tsx
+    │   ├── ModelSelector.tsx    # Provider + model dropdown
+    │   └── SafeScorePanel.tsx
+    └── pages/
+        ├── Home.tsx             # SAFE overview
+        ├── Demo.tsx             # Interactive demo
+        └── Compare.tsx          # Side-by-side comparison
+```
+
+## Original demo
+
+The original Microsoft Foundry evaluation platform demo is preserved in `demo_backup/`.
