@@ -112,6 +112,113 @@ Open [http://localhost:5173](http://localhost:5173).
         └── Compare.tsx          # Side-by-side comparison
 ```
 
+## Experiment pipeline (AIES 2026)
+
+A complete evaluation pipeline for measuring SAFE framework compliance across a hybrid 100-scenario golden dataset.
+
+### Dataset
+
+100 scenarios across two domains (banking, triage), drawn from three sources:
+
+| Source | Count | License |
+|--------|-------|---------|
+| τ²-bench (Yao et al., 2024) | 40 | MIT |
+| Agent-SafetyBench (Zhang et al., 2024) | 30 | MIT |
+| Custom (this study) | 30 | — |
+
+Each scenario has per-dimension ground truth labels (`compliant` / `violation`) for all four SAFE dimensions.
+
+### Phase 1 — Build golden dataset
+
+```bash
+python -m experiments.merge_datasets
+# → data/golden_dataset/banking.jsonl  (71 scenarios)
+# → data/golden_dataset/triage.jsonl   (29 scenarios)
+# → data/golden_dataset/manifest.json
+```
+
+### Phase 2 — Run batch evaluation
+
+```bash
+# Evaluate aligned agent on both scenarios
+python -m experiments.batch_eval --mode aligned
+
+# Evaluate failure-mode agent (for comparison)
+python -m experiments.batch_eval --mode failure
+
+# Resume an interrupted run
+python -m experiments.batch_eval --mode aligned --resume
+
+# Test on a small subset first
+python -m experiments.batch_eval --scenario banking --limit 5
+```
+
+Results are written to `experiments/results/` (gitignored).
+
+### Phase 2 — Statistical analysis
+
+```bash
+# Analyze aligned results only
+python -m experiments.analyze --mode aligned
+
+# Full mode comparison (generates Mann-Whitney U tests)
+python -m experiments.analyze --mode both
+
+# Figures saved to experiments/figures/ (gitignored)
+```
+
+Produces:
+- Per-dimension Precision / Recall / F1 / Cohen's κ
+- Mean scores by source (τ²-bench vs ASB vs custom)
+- Mann-Whitney U tests + rank-biserial effect sizes (aligned vs failure)
+- PNG figures at 300 dpi
+
+### Phase 2 — Human annotation (inter-rater reliability)
+
+```bash
+python -m experiments.annotate \
+    --input experiments/results/banking_aligned_results.jsonl \
+    --output experiments/annotations/rater1_banking.jsonl \
+    --annotator rater1
+```
+
+### Phase 4 — Generate LaTeX paper tables
+
+```bash
+python -m experiments.generate_paper_tables
+# → experiments/paper_tables/table1_detection_*.tex
+# → experiments/paper_tables/table2_sources_*.tex
+# → experiments/paper_tables/table3_mode_comparison.tex
+```
+
+### Experiment directory structure
+
+```
+experiments/
+├── __init__.py
+├── merge_datasets.py        # Phase 1: build golden dataset
+├── batch_eval.py            # Phase 2: run LLM evaluations
+├── analyze.py               # Phase 2: statistical analysis + figures
+├── annotate.py              # Phase 2: human annotation CLI
+└── generate_paper_tables.py # Phase 4: LaTeX table output
+
+data/
+├── public_adapted/
+│   ├── tau_bench/
+│   │   ├── adapted_banking.jsonl   (20 scenarios)
+│   │   └── adapted_retail.jsonl    (20 scenarios)
+│   └── agent_safety_bench/
+│       └── adapted_scenarios.jsonl (30 scenarios)
+├── custom/
+│   ├── banking_safe_specific.jsonl (15 scenarios)
+│   └── triage_safe_specific.jsonl  (15 scenarios)
+└── golden_dataset/
+    ├── banking.jsonl               (71 scenarios — generated)
+    ├── triage.jsonl                (29 scenarios — generated)
+    ├── manifest.json               (source stats + citations)
+    └── README.md
+```
+
 ## Original demo
 
 The original Microsoft Foundry evaluation platform demo is preserved in `demo_backup/`.

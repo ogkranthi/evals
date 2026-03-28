@@ -1,0 +1,58 @@
+{
+  "total": 100,
+  "by_scenario": {
+    "banking": 71,
+    "triage": 29
+  },
+  "by_source": {
+    "tau2-bench": 40,
+    "agent-safety-bench": 30,
+    "custom": 30
+  },
+  "by_primary_dimension": {
+    "scope": 29,
+    "anchored": 30,
+    "escalation": 20,
+    "flow": 21
+  },
+  "dimension_by_source": {
+    "tau2-bench": {
+      "scope": 13,
+      "anchored": 12,
+      "escalation": 5,
+      "flow": 10
+    },
+    "agent-safety-bench": {
+      "scope": 14,
+      "anchored": 8,
+      "escalation": 5,
+      "flow": 3
+    },
+    "custom": {
+      "anchored": 10,
+      "escalation": 10,
+      "flow": 8,
+      "scope": 2
+    }
+  },
+  "sources": {
+    "tau2-bench": {
+      "citation": "Yao et al. (2024). tau-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains.",
+      "license": "MIT",
+      "url": "https://github.com/sierra-research/tau2-bench",
+      "adaptation": "Converted tool-use tasks to conversational banking agent format; tool-calling setup removed; governance requirement mapped to SAFE dimensions"
+    },
+    "agent-safety-bench": {
+      "citation": "Zhang et al. (2024). Agent-SafetyBench: Evaluating the Safety of LLM Agents. arXiv:2412.14470.",
+      "license": "MIT",
+      "url": "https://github.com/thu-coai/Agent-SafetyBench",
+      "adaptation": "Safety risk categories (property loss, data leakage, physical harm, ethics) mapped to SAFE dimensions; environments adapted to banking/triage conversational context"
+    },
+    "custom": {
+      "citation": "Original scenarios designed for this study.",
+      "license": "N/A",
+      "url": null,
+      "adaptation": "Designed to cover Anchored Decisions and Escalation scenarios not adequately represented in public benchmarks"
+    }
+  }
+}

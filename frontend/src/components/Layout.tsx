@@ -5,6 +5,7 @@ const navItems = [
   { to: "/", label: "Overview" },
   { to: "/demo", label: "Live Demo" },
   { to: "/compare", label: "Compare" },
+  { to: "/experiments", label: "Experiments" },
 ];
 
 export default function Layout() {

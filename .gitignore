@@ -29,6 +29,9 @@ env/
 output/
 *.log
 
+# Experiment annotation drafts (not for commit)
+experiments/annotations/
+
 # Backend runtime
 backend/evals.db
 backend/uploads/

@@ -50,6 +50,58 @@ class CompareResponse(BaseModel):
     failure: ChatResponse
 
 
+# ── Experiment results ────────────────────────────────────────────────────────
+
+class DimensionMetrics(BaseModel):
+    n: int
+    precision: float
+    recall: float
+    f1: float
+    kappa: float
+    mean_score: float
+
+
+class SourceStats(BaseModel):
+    n: int
+    mean_scores: dict[str, float]
+
+
+class ModeComparison(BaseModel):
+    u_statistic: float
+    p_value: float
+    effect_size_r: float
+    aligned_mean: float
+    failure_mean: float
+
+
+class ExperimentSummary(BaseModel):
+    mode: str
+    n: int
+    detection_metrics: dict[str, DimensionMetrics]
+    source_comparison: dict[str, SourceStats]
+    dimension_stats: dict[str, dict[str, float]]
+
+
+class ExperimentResult(BaseModel):
+    id: str
+    source: str
+    scenario: str
+    primary_dimension: str
+    mode: str
+    provider: str | None
+    model: str | None
+    message: str
+    agent_response: str
+    safe_scores: dict[str, float]
+    ground_truth: dict
+    timestamp: float
+
+
+class ExperimentResultsResponse(BaseModel):
+    results: list[ExperimentResult]
+    total: int
+
+
 # ── Provider registry response ─────────────────────────────────────────────────
 
 class ModelInfo(BaseModel):

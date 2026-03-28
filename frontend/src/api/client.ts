@@ -87,3 +87,91 @@ export async function compare(
 ): Promise<CompareResponse> {
   return request("/compare", { scenario, message, provider, model });
 }
+
+// ── Experiment types ──────────────────────────────────────────────────────────
+
+export interface DimensionMetrics {
+  n: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  kappa: number;
+  mean_score: number;
+}
+
+export interface SourceStats {
+  n: number;
+  mean_scores: Record<string, number>;
+}
+
+export interface ExperimentSummary {
+  mode: string;
+  n: number;
+  detection_metrics: Record<string, DimensionMetrics>;
+  source_comparison: Record<string, SourceStats>;
+  dimension_stats: Record<string, Record<string, number>>;
+}
+
+export interface ExperimentResult {
+  id: string;
+  source: string;
+  scenario: string;
+  primary_dimension: string;
+  mode: string;
+  provider: string | null;
+  model: string | null;
+  message: string;
+  agent_response: string;
+  safe_scores: Record<string, number>;
+  ground_truth: Record<string, { expected: string; note: string }>;
+  timestamp: number;
+}
+
+export interface ExperimentResultsResponse {
+  results: ExperimentResult[];
+  total: number;
+}
+
+export interface DatasetManifest {
+  total: number;
+  by_scenario: Record<string, number>;
+  by_source: Record<string, number>;
+  by_primary_dimension: Record<string, number>;
+  dimension_by_source: Record<string, Record<string, number>>;
+  sources: Record<string, { citation: string; license: string; url: string | null; adaptation: string }>;
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail ?? "Request failed");
+  }
+  return res.json();
+}
+
+export async function getExperimentSummary(mode: string): Promise<ExperimentSummary> {
+  return getJson(`/experiments/summary/${mode}`);
+}
+
+export async function getExperimentResults(params: {
+  mode?: string;
+  scenario?: string;
+  source?: string;
+  dimension?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<ExperimentResultsResponse> {
+  const q = new URLSearchParams();
+  if (params.mode) q.set("mode", params.mode);
+  if (params.scenario) q.set("scenario", params.scenario);
+  if (params.source) q.set("source", params.source);
+  if (params.dimension) q.set("dimension", params.dimension);
+  if (params.limit != null) q.set("limit", String(params.limit));
+  if (params.offset != null) q.set("offset", String(params.offset));
+  return getJson(`/experiments/results?${q}`);
+}
+
+export async function getDatasetManifest(): Promise<DatasetManifest> {
+  return getJson("/experiments/manifest");
+}

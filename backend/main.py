@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .routes.agent import router as agent_router
 from .routes.compare import router as compare_router
 from .routes.providers import router as providers_router
+from .routes.experiments import router as experiments_router
 
 app = FastAPI(
     title="SAFE Framework Demo",
@@ -24,6 +25,7 @@ app.add_middleware(
 app.include_router(agent_router)
 app.include_router(compare_router)
 app.include_router(providers_router)
+app.include_router(experiments_router)
 
 
 @app.get("/api/health")
